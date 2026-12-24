@@ -1,0 +1,7 @@
+﻿星夜圣诞树 2.0 | C# / WPF
+
+Merry.cs 为完整源码，图形与动画均由代码绘制，无外部素材或 NuGet 依赖。
+在 Windows（建议 .NET Framework 4.8）下解压到可写目录，双击 build.cmd，在同目录生成 MerryChristmas.exe。若编译失败，请在命令提示符里运行 build.cmd 查看错误。
+
+单击切换灯光，按住左键拖动，右键设置或退出。
+预览：在命令提示符运行 MerryChristmas.exe preview 生成 Merry.png，运行 MerryChristmas.exe preview off 生成 Off.png。
