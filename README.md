@@ -1,38 +1,39 @@
-# 星夜 · 圣诞快乐（H5 版）
+# Merry Christmas · 星夜圣诞树（H5 版）
 
-由 C# / WPF 桌面小程序 `MerryChristmas-Source`（星夜圣诞树 2.0）移植而来的单文件 H5 页面。图形、配色、动画与交互逻辑均按原源码逐项复刻，**零外部素材、零依赖、离线可用**。
+全屏雪夜圣诞树 H5 贺卡：点亮彩灯、漫天飘雪、点击绽放烟花与「Merry Christmas」祝福语。单文件 `index.html` 内嵌优化后的 WebP 插画，零外部依赖、离线可打开。
 
-## 打开方式
+## 在线预览
 
-直接用浏览器打开 `index.html`，或部署到任意静态站点 / GitHub Pages。
+https://2217937757.github.io/MerryChristmas/
 
-## 功能
+## 交互
 
-- 纯 Canvas 绘制：渐变圣诞树、积雪层、彩灯串、彩球、星星、礼物盒、星夜飘雪、标题「圣诞快乐」
-- **单击 / 点击 / 空格 / 回车**：开关彩灯（含切换时的星芒爆发效果）
-- **拖动 / 方向键**：移动圣诞树位置，自动限制在视口内
-- **右键 / 长按 / 菜单键**：设置菜单（小号 / 中号 / 大号、始终置顶、飘雪、彩灯闪烁、退出圣诞树）
-- 底部快捷栏：灯光开关、飘雪、闪烁、尺寸循环、导出 PNG（对应原版 `preview` 的 `Merry.png` / `Off.png`）、复位
-- 帧率无关的动画循环：按原版 40ms 步进换算，60Hz 与 120Hz 屏幕速度一致
-- 移动端点按与长按适配、键盘可访问
+| 操作 | 效果 |
+| --- | --- |
+| 轻触 / 点击画面 | 绽放烟花 + 显示「Merry Christmas」祝福 |
+| 右上角「关灯 / 开灯」 | 调暗画面并关闭/恢复彩灯闪烁 |
+| 右下角「飘雪」 | 开关飘雪 |
+| 右下角「烟花」 | 主动触发烟花与祝福（与点击画面相同） |
+| 右下角「保存图片」 | 导出带灯光的 1080×1080 PNG |
+| 键盘 `L` / `S` / `F` / `Enter` / `Space` | 开关灯 / 飘雪 / 烟花 / 触发烟花 |
+
+## 实现要点
+
+- 通过 Canvas 像素采样自动识别插画中的暖色灯点（150 处），叠加 `lighter` 混合模式的呼吸式光晕，无需手工标注坐标
+- 星芒光晕对齐画面顶部星星位置，随全屏尺寸自适应缩放
+- 烟花为 5 组 × 66 条射线粒子，带缓出与重力下坠
+- 插画由 2048×2048 原图裁去右下角水印、缩放至 1400×1315 并转为 WebP（约 300 KB），Base64 内嵌进 HTML，整体约 400 KB（原方案内嵌 PNG 约 9.7 MB）
 
 ## 文件
 
 | 文件 | 说明 |
 | --- | --- |
-| `index.html` | 完整 H5 页面（内联 CSS / JS） |
+| `index.html` | 完整单文件 H5 页面 |
+| `tree.webp` | 优化后的独立插画文件（HTML 已内嵌，此文件供单独使用） |
 | `preview.png` | 页面渲染预览图 |
-| `Merry.cs` | 原始 C# / WPF 源码，供对照 |
-| `build.cmd` | 原版 Windows 编译脚本 |
-| `说明.txt` | 原版说明 |
+| `Merry.cs` / `build.cmd` / `说明.txt` | 最初 C# / WPF 版源码与说明，供对照 |
 
-## 移植对照
+## 演进
 
-| 原版（WPF） | H5 |
-| --- | --- |
-| `DrawingContext` / `Geometry.Parse` | Canvas 2D + 内置 M/L/Q/Z 路径解析器 |
-| `LinearGradientBrush` / `RadialGradientBrush` | `createLinearGradient` / `createRadialGradient` |
-| `DispatcherTimer` 40ms | `requestAnimationFrame` + 时间步长换算 |
-| `RenderTargetBitmap` 导出 PNG | `canvas.toDataURL('image/png')` |
-| 右键 `ContextMenu` | 自定义右键菜单 + 移动端长按 |
-| `Window.DragMove` | Pointer Events 拖动 |
+1. 初版：按 `Merry.cs` 逐项复刻为 Canvas 2D 绘制的矢量圣诞树
+2. 优化版：改用 `MerryChristmas(1).html` 提供的雪夜插画方案，加入自动灯点识别、烟花、祝福语与快捷工具栏，同时大幅压缩内嵌图片体积
