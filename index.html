@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07101f">
+<title>星夜 · 圣诞快乐</title>
+<style>
+  :root{
+    --ink:#e9f2ff; --muted:#9fb3cf; --line:rgba(190,215,255,.18);
+    --panel:rgba(12,24,44,.72); --accent:#ffd37a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden}
+  body{
+    background:
+      radial-gradient(ellipse 70% 55% at 50% 42%, #163154 0%, #0b1a32 52%, #060d1b 100%);
+    color:var(--ink);
+    font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+    user-select:none; -webkit-user-select:none;
+    touch-action:none;
+  }
+  #sky{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+  .ground{
+    position:fixed;left:0;right:0;bottom:0;height:22vh;pointer-events:none;
+    background:linear-gradient(180deg,transparent 0%,rgba(7,17,34,.55) 60%,rgba(4,10,22,.9) 100%);
+  }
+  #tree{
+    position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);
+    width:220.8px;height:334.88px;
+    cursor:grab;z-index:10;
+    filter:drop-shadow(0 14px 36px rgba(0,0,0,.45));
+    outline:none;
+  }
+  #tree.dragging{cursor:grabbing}
+  #tree:focus-visible{outline:2px dashed rgba(255,211,122,.6);outline-offset:8px;border-radius:12px}
+  #art{display:block;width:100%;height:100%}
+  #menu{
+    position:fixed;min-width:168px;padding:6px;z-index:100;
+    background:rgba(14,27,49,.96);border:1px solid var(--line);border-radius:12px;
+    box-shadow:0 16px 44px rgba(0,0,0,.5);backdrop-filter:blur(12px);
+    font-size:13px;
+  }
+  #menu.hidden{display:none}
+  #menu .item{
+    display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;cursor:pointer;white-space:nowrap;
+  }
+  #menu .item:hover{background:rgba(255,255,255,.1)}
+  #menu .item .check{width:14px;text-align:center;color:var(--accent);font-size:12px}
+  #menu .sep{height:1px;background:var(--line);margin:5px 4px}
+  .dock{
+    position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:20;
+    display:flex;flex-wrap:wrap;justify-content:center;gap:8px;align-items:center;
+    max-width:calc(100vw - 24px);padding:9px 12px;
+    background:var(--panel);border:1px solid var(--line);border-radius:999px;
+    box-shadow:0 10px 30px rgba(0,0,0,.35);backdrop-filter:blur(10px);
+  }
+  .dock.hidden,#restore.hidden{display:none}
+  .dock button,#restore{
+    font:inherit;font-size:13px;color:var(--ink);cursor:pointer;
+    background:rgba(255,255,255,.06);border:1px solid var(--line);
+    border-radius:999px;padding:7px 13px;transition:background .15s,border-color .15s,transform .1s;
+  }
+  .dock button:hover,#restore:hover{background:rgba(255,255,255,.14)}
+  .dock button:active,#restore:active{transform:translateY(1px)}
+  .dock button.on{border-color:rgba(255,211,122,.65);color:var(--accent);background:rgba(255,211,122,.1)}
+  .hint{
+    position:fixed;left:16px;top:16px;z-index:20;color:var(--muted);font-size:12px;line-height:1.7;
+    pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.6);
+  }
+  .hint b{color:var(--ink);font-weight:600}
+  #toast{
+    position:fixed;left:50%;top:24px;transform:translateX(-50%);z-index:120;
+    padding:8px 16px;border-radius:999px;background:rgba(14,27,49,.94);
+    border:1px solid var(--line);font-size:13px;opacity:0;pointer-events:none;transition:opacity .25s;
+  }
+  #toast.show{opacity:1}
+  #restore{
+    position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;
+    padding:12px 26px;font-size:15px;
+  }
+  @media (max-width:600px){
+    .hint{font-size:11px;left:12px;top:12px}
+    .dock{bottom:12px;border-radius:18px;gap:6px;padding:8px}
+    .dock button{padding:6px 10px;font-size:12px}
+  }
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<div class="ground" aria-hidden="true"></div>
+
+<div class="hint">
+  <b>星夜 · 圣诞快乐</b><br>
+  单击切换灯光 · 拖动移动 · 右键设置
+</div>
+
+<div id="tree" tabindex="0" role="button" aria-label="星夜圣诞树，单击切换灯光，右键打开设置">
+  <canvas id="art" width="480" height="728"></canvas>
+</div>
+
+<div id="menu" class="hidden" role="menu" aria-label="圣诞树设置"></div>
+
+<div class="dock" id="dock">
+  <button id="btnLight" class="on" type="button">灯光：开</button>
+  <button id="btnSnow" class="on" type="button">飘雪</button>
+  <button id="btnGlow" class="on" type="button">彩灯闪烁</button>
+  <button id="btnSize" type="button">尺寸：中号</button>
+  <button id="btnSave" type="button">导出 PNG</button>
+  <button id="btnReset" type="button">复位</button>
+</div>
+
+<button id="restore" class="hidden" type="button">重新点亮圣诞树</button>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- Color / brush helpers (ported from WPF ARGB strings) ----------
+  function col(s) {
+    if (s.length === 8) {
+      const r = parseInt(s.slice(2, 4), 16), g = parseInt(s.slice(4, 6), 16),
+            b = parseInt(s.slice(6, 8), 16), a = parseInt(s.slice(0, 2), 16) / 255;
+      return `rgba(${r},${g},${b},${a.toFixed(4)})`;
+    }
+    return '#' + s;
+  }
+  const B = s => col(s);
+  // WPF LinearGradientBrush Angle=70 (StartPoint->EndPoint in unit square)
+  const G = (s, t) => ({ type: 'linear', a: col(s), b: col(t) });
+  const P = (x, y) => ({ x, y });
+
+  function makeBrush(ctx, brush, box) {
+    if (typeof brush === 'string') return brush;
+    if (brush.type === 'radial') {
+      const g = ctx.createRadialGradient(brush.x, brush.y, 0, brush.x, brush.y, brush.r);
+      g.addColorStop(0, brush.a);
+      g.addColorStop(1, brush.b);
+      return g;
+    }
+    const { x, y, w, h } = box;
+    const g = ctx.createLinearGradient(
+      x + 0.2582 * w, y - 0.1645 * h,
+      x + 0.7418 * w, y + 1.1645 * h
+    );
+    g.addColorStop(0, brush.a);
+    g.addColorStop(1, brush.b);
+    return g;
+  }
+
+  // ---------- Minimal SVG path parser (M / L / Q / Z) ----------
+  function parsePath(str) {
+    const tokens = str.match(/[MLQZmlqz]|[-+]?(?:\d*\.\d+|\d+\.?\d*)(?:[eE][-+]?\d+)?/g) || [];
+    let i = 0, cmd = null, cx = 0, cy = 0, sx = 0, sy = 0;
+    const segs = [];
+    const box = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+    const add = (x, y) => {
+      if (x < box.minX) box.minX = x;
+      if (y < box.minY) box.minY = y;
+      if (x > box.maxX) box.maxX = x;
+      if (y > box.maxY) box.maxY = y;
+    };
+    const q = (x0, y0, qx, qy, x1, y1) => {
+      for (let k = 0; k <= 8; k++) {
+        const t = k / 8, u = 1 - t;
+        add(u * u * x0 + 2 * u * t * qx + t * t * x1,
+            u * u * y0 + 2 * u * t * qy + t * t * y1);
+      }
+    };
+    while (i < tokens.length) {
+      if (/^[A-Za-z]$/.test(tokens[i])) {
+        cmd = tokens[i++];
+        if (cmd === 'Z' || cmd === 'z') {
+          segs.push({ t: 'Z' }); cx = sx; cy = sy; continue;
+        }
+      }
+      const rel = cmd === cmd.toLowerCase();
+      const up = cmd.toUpperCase();
+      if (up === 'M') {
+        const x = +tokens[i++] + (rel ? cx : 0), y = +tokens[i++] + (rel ? cy : 0);
+        segs.push({ t: 'M', x, y }); cx = sx = x; cy = sy = y; add(x, y);
+        cmd = rel ? 'l' : 'L';
+      } else if (up === 'L') {
+        const x = +tokens[i++] + (rel ? cx : 0), y = +tokens[i++] + (rel ? cy : 0);
+        segs.push({ t: 'L', x, y }); cx = x; cy = y; add(x, y);
+      } else if (up === 'Q') {
+        const qx = +tokens[i++] + (rel ? cx : 0), qy = +tokens[i++] + (rel ? cy : 0);
+        const x = +tokens[i++] + (rel ? cx : 0), y = +tokens[i++] + (rel ? cy : 0);
+        segs.push({ t: 'Q', qx, qy, x, y }); q(cx, cy, qx, qy, x, y); cx = x; cy = y;
+      } else { i++; }
+    }
+    return { segs, box: { x: box.minX, y: box.minY, w: box.maxX - box.minX, h: box.maxY - box.minY } };
+  }
+  const pathCache = new Map();
+  function getPath(s) {
+    if (!pathCache.has(s)) pathCache.set(s, parsePath(s));
+    return pathCache.get(s);
+  }
+  function tracePath(ctx, p) {
+    ctx.beginPath();
+    for (const s of p.segs) {
+      if (s.t === 'M') ctx.moveTo(s.x, s.y);
+      else if (s.t === 'L') ctx.lineTo(s.x, s.y);
+      else if (s.t === 'Q') ctx.quadraticCurveTo(s.qx, s.qy, s.x, s.y);
+      else if (s.t === 'Z') ctx.closePath();
+    }
+  }
+
+  // ---------- Pine: exact port of Merry.cs ----------
+  const W = 240, H = 364;
+  class Pine {
+    constructor() {
+      this.on = true; this.time = 0; this.level = 1; this.burst = 10;
+      this.snow = true; this.glow = true;
+      this.ctx = null;
+    }
+    toggle() { this.on = !this.on; this.burst = 0; }
+    tick(step) { // step = elapsed ms / 40 (one original DispatcherTimer tick)
+      this.time += 0.04 * step;
+      this.burst += 0.04 * step;
+      this.level = Math.max(0, Math.min(1, this.level + (this.on ? .115 : -.115) * step));
+    }
+    dot(x, y, rx, ry, b) {
+      const c = this.ctx;
+      c.beginPath();
+      c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+      c.fillStyle = makeBrush(c, b, { x: x - rx, y: y - ry, w: rx * 2, h: ry * 2 });
+      c.fill();
+    }
+    halo(x, y, r, cc) {
+      this.dot(x, y, r, r, { type: 'radial', x, y, r, a: col('bf' + cc), b: col('00' + cc) });
+    }
+    path(s, b) {
+      const p = getPath(s), c = this.ctx;
+      tracePath(c, p);
+      c.fillStyle = makeBrush(c, b, p.box);
+      c.fill();
+    }
+    shine(x, y, r) {
+      const c = this.ctx;
+      c.save();
+      c.translate(x, y);
+      c.scale(r, r);
+      this.path('M0,-1 Q.08,-.1 .76,0 Q.08,.1 0,1 Q-.08,.1 -.76,0 Q-.08,-.1 0,-1Z', B('fff5bf'));
+      c.restore();
+    }
+    heading() {
+      const c = this.ctx, y0 = 5;
+      c.save();
+      c.font = 'bold 34px KaiTi, "Microsoft YaHei", "Kaiti SC", serif';
+      c.textBaseline = 'top';
+      c.textAlign = 'left';
+      c.lineJoin = 'round';
+      c.lineWidth = 3.5;
+      c.strokeStyle = B('ed163e37');
+      c.fillStyle = makeBrush(c, G('fffde4', 'ffcb69'), { x: 46, y: 0, w: 152, h: 40 });
+      for (let i = 0; i < 4; i++) {
+        const x = 46 + i * 38, y = y0 + (i === 0 || i === 3 ? 4 : 0);
+        c.strokeText('圣诞快乐'[i], x, y);
+        c.fillText('圣诞快乐'[i], x, y);
+      }
+      c.restore();
+      for (let i = -1; i <= 1; i += 2) {
+        const x = 120 + i * 87;
+        this.halo(x, 29, 12, 'ffc55b');
+        this.shine(x, 29, 7 + 2 * Math.sin(this.time * 3 + i));
+        this.shine(x + i * 9, 20, 3);
+      }
+    }
+    roundedRect(x, y, w, h, r, b) {
+      const c = this.ctx;
+      c.beginPath();
+      c.roundRect(x, y, w, h, r);
+      c.fillStyle = makeBrush(c, b, { x, y, w, h });
+      c.fill();
+    }
+    rect(x, y, w, h, b) {
+      const c = this.ctx;
+      c.fillStyle = makeBrush(c, b, { x, y, w, h });
+      c.fillRect(x, y, w, h);
+    }
+    gift(x, y, w, h, a, b, ribbon) {
+      const c = this.ctx;
+      c.save();
+      c.translate(x, y);
+      const r = B(ribbon);
+      c.strokeStyle = r;
+      c.lineWidth = 2.6;
+      for (let i = -1; i <= 1; i += 2) {
+        c.beginPath();
+        c.ellipse(w / 2 + i * 5, -4, 5, 3.5, 0, 0, Math.PI * 2);
+        c.stroke();
+      }
+      this.roundedRect(1, 3, w - 2, h, 2, G(a, b));
+      this.roundedRect(0, 0, w, 7, 2, B(a));
+      this.rect(w / 2 - 3, 0, 6, h + 3, r);
+      c.restore();
+    }
+    render(ctx) {
+      this.ctx = ctx;
+      const c = ctx;
+      c.save();
+      c.clearRect(0, 0, W, H);
+      const rand = netRandom(9);
+      if (this.snow) {
+        for (let i = 0; i < 44; i++) {
+          const r0 = rand(), r1 = rand(), r2 = rand(), r3 = rand();
+          const x = 13 + Math.floor(r0 * 214) + 6 * Math.sin(this.time + i);
+          const y = (Math.floor(r1 * 364) + this.time * (9 + Math.floor(r2 * 15))) % 364;
+          const r = (6 + Math.floor(r3 * 11)) * .1;
+          this.halo(x, y, r * 2, 'b1daee');
+          this.dot(x, y, r, r, B('deffffff'));
+        }
+      }
+      this.heading();
+      c.save();
+      c.translate(0, 54);
+      this.dot(120, 289, 91, 13, G('ffffff', 'bdd9ed'));
+      this.rect(108, 239, 24, 50, G('995838', '542b25'));
+      for (let i = 3; i >= 0; i--) {
+        const w = 47 + i * 17, y = 114 + i * 46;
+        c.save();
+        c.translate(120, y);
+        c.scale(w / 100, (81 + i * 12) / 100);
+        const edge = 'M-100,0 Q-86,12 -66,6 Q-51,21 -32,12 Q-8,31 13,16 Q38,24 53,10 Q71,17 81,7 Q94,10 100,0 ';
+        this.path(edge + 'Q42,-36 0,-100 Q-42,-36 -100,0Z', G(i === 0 ? '50c396' : '269a79', '03352f'));
+        this.path(edge + 'Q93,-8 84,-8 Q70,3 52,-3 Q33,11 14,3 Q-6,17 -30,-1 Q-52,7 -66,-7 Q-82,-4 -91,-9Z', G('ffffff', 'c2ebf4'));
+        c.restore();
+        const span = w * (.54 + i * .045), baseY = y - 18;
+        c.beginPath();
+        c.moveTo(120 - span, baseY - 12);
+        c.quadraticCurveTo(120, baseY + 17, 120 + span, baseY - 12);
+        c.strokeStyle = B('c49a51');
+        c.lineWidth = 1.2;
+        c.stroke();
+        const colors = ['ffac32', 'ff4158', '67edff', 'ffe57c'];
+        for (let j = 0; j < 7 + i * 2; j++) {
+          const u = 2.0 * j / (6 + i * 2) - 1;
+          const x = 120 + span * u, yy = baseY + 2.5 - 14.5 * u * u;
+          const cc = colors[(j + i) % 4];
+          const f = this.glow ? .79 + .21 * Math.sin(this.time * 3 + j * 2 + i) : .85;
+          this.dot(x, yy, 3.3, 3.3, B('53443a'));
+          c.save();
+          c.globalAlpha *= this.level;
+          this.halo(x, yy, 19 * f, cc);
+          this.dot(x, yy, 3.6 * f, 3.6 * f, B(cc));
+          this.dot(x, yy, 2 * f, 2 * f, B('fff9d6'));
+          c.restore();
+        }
+      }
+      const balls = [115, 74, 94, 128, 139, 119, 80, 173, 123, 164, 162, 177, 66, 219, 102, 212, 145, 221, 181, 229, 117, 258];
+      for (let k = 0; k < balls.length; k += 2) {
+        const x = balls[k], y = balls[k + 1];
+        this.rect(x - 2, y - 10, 4, 5, B('ffd586'));
+        this.dot(x, y + 1, 8, 8, B('550c2434'));
+        const grad = k % 6 === 2 ? G('fff396', 'e77d0c')
+          : k % 6 === 4 ? G('bfedff', '3369c6')
+          : G('ff7977', 'b20432');
+        this.dot(x, y, 7.5, 7.5, grad);
+        this.dot(x - 2, y - 3, 2, 2, B('daffffff'));
+      }
+      c.save();
+      c.globalAlpha *= this.level;
+      this.halo(120, 34, 34 + (this.glow ? 4 * Math.sin(this.time * 3) : 0), 'ffbd32');
+      c.restore();
+      this.path('M120,10 L127,25 144,27 132,39 135,56 120,48 105,56 108,39 96,27 113,25Z',
+        this.level > .4 ? G('fffbd1', 'ff9e00') : G('cda86a', '916331'));
+      this.path('M120,10 L120,34 96,27 113,25Z M120,34 L144,27 132,39 135,56Z', B('88fffde0'));
+      c.save();
+      c.globalAlpha *= this.level;
+      this.shine(117, 29, this.glow ? 7 + 4 * Math.sin(this.time * 3) : 7);
+      c.restore();
+      this.gift(51, 264, 37, 25, 'ff5354', 'ac1535', 'ffe58a');
+      this.gift(85, 278, 27, 17, 'ffd260', 'e68927', 'c92b43');
+      this.gift(147, 260, 32, 31, 'e72d51', '921643', 'ffdf75');
+      this.gift(128, 278, 29, 17, '72cdeb', '3566b8', 'fff7dd');
+      if (this.burst < .85 && this.on) {
+        c.save();
+        c.globalAlpha *= 1 - this.burst / .85;
+        for (let k = 0; k < 15; k++) {
+          const a = k * 2.4, r = 24 + this.burst * 72;
+          this.shine(120 + r * Math.cos(a), 81 + r * .72 * Math.sin(a) + this.burst * 23, 3 + k % 5);
+        }
+        c.restore();
+      }
+      c.restore(); // translate(0,54)
+      c.restore();
+      this.ctx = null;
+    }
+  }
+
+  // .NET Framework Random(seed) compatible generator (for the exact snow seed)
+  function netRandom(seed) {
+    let s = (seed >>> 0);
+    return () => {
+      s = (Math.imul(s, 214013) + 2531011) >>> 0;
+      return ((s >>> 16) & 0x7fff) / 0x8000;
+    };
+  }
+
+  // ---------- Setup canvas ----------
+  const treeEl = document.getElementById('tree');
+  const art = document.getElementById('art');
+  const ctx = art.getContext('2d');
+  const DPR = Math.min(window.devicePixelRatio || 1, 2);
+  const SS = 2; // supersample for crisp curves
+  art.width = W * SS * DPR;
+  art.height = H * SS * DPR;
+  ctx.scale(SS * DPR, SS * DPR);
+  const pine = new Pine();
+
+  const SIZES = [ { name: '小号', z: .6 }, { name: '中号', z: .92 }, { name: '大号', z: 1.15 } ];
+  let sizeIdx = 1, topmost = false, closed = false, pinned = false;
+  const state = { x: null, y: null }; // fixed top-left of #tree
+
+  function applySize() {
+    const z = SIZES[sizeIdx].z;
+    treeEl.style.width = (W * z) + 'px';
+    treeEl.style.height = (H * z) + 'px';
+    document.getElementById('btnSize').textContent = '尺寸：' + SIZES[sizeIdx].name;
+    if (pinned && state.x !== null) position(state.x, state.y);
+  }
+  function position(x, y) {
+    const w = treeEl.offsetWidth, h = treeEl.offsetHeight;
+    const px = Math.max(0, Math.min(window.innerWidth - w, x));
+    const py = Math.max(0, Math.min(window.innerHeight - h, y));
+    state.x = px; state.y = py;
+    treeEl.style.left = px + 'px';
+    treeEl.style.top = py + 'px';
+    treeEl.style.transform = 'none';
+  }
+  function centerTree() {
+    treeEl.style.transform = 'translate(-50%,-50%)';
+    treeEl.style.left = '50%';
+    treeEl.style.top = '50%';
+    state.x = window.innerWidth / 2 - treeEl.offsetWidth / 2;
+    state.y = window.innerHeight / 2 - treeEl.offsetHeight / 2;
+  }
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove('show'), 1800);
+  }
+  function syncDock() {
+    document.getElementById('btnLight').textContent = '灯光：' + (pine.on ? '开' : '关');
+    document.getElementById('btnLight').classList.toggle('on', pine.on);
+    document.getElementById('btnSnow').classList.toggle('on', pine.snow);
+    document.getElementById('btnGlow').classList.toggle('on', pine.glow);
+  }
+  function toggleLights() { pine.toggle(); syncDock(); }
+  function closeTree() {
+    closed = true;
+    treeEl.style.display = 'none';
+    document.getElementById('dock').classList.add('hidden');
+    document.getElementById('restore').classList.remove('hidden');
+    document.getElementById('menu').classList.add('hidden');
+  }
+  function restoreTree() {
+    closed = false;
+    treeEl.style.display = '';
+    document.getElementById('dock').classList.remove('hidden');
+    document.getElementById('restore').classList.add('hidden');
+  }
+
+  // ---------- Context menu (right click / long press) ----------
+  const menu = document.getElementById('menu');
+  let menuItems = [];
+  function buildMenu() {
+    menu.innerHTML = '';
+    const add = (label, action, checked) => {
+      if (label === '-') { const s = document.createElement('div'); s.className = 'sep'; menu.appendChild(s); return; }
+      const d = document.createElement('div');
+      d.className = 'item';
+      d.setAttribute('role', 'menuitem');
+      const ck = document.createElement('span');
+      ck.className = 'check';
+      ck.textContent = checked === undefined ? '' : (checked() ? '✓' : '');
+      const tx = document.createElement('span');
+      tx.textContent = label;
+      d.append(ck, tx);
+      d.addEventListener('click', e => { e.stopPropagation(); action(); buildMenu(); });
+      menu.appendChild(d);
+      menuItems.push({ d, ck, checked });
+    };
+    menuItems = [];
+    SIZES.forEach((s, idx) => add(s.name, () => { sizeIdx = idx; applySize(); }, () => sizeIdx === idx));
+    add('-');
+    add('始终置顶', () => {
+      topmost = !topmost;
+      treeEl.style.zIndex = topmost ? '9999' : '10';
+      toast(topmost ? '已置顶（当前页面内）' : '已取消置顶');
+    }, () => topmost);
+    add('飘雪', () => { pine.snow = !pine.snow; syncDock(); }, () => pine.snow);
+    add('彩灯闪烁', () => { pine.glow = !pine.glow; syncDock(); }, () => pine.glow);
+    add('-');
+    add('退出圣诞树', closeTree);
+  }
+  function openMenu(x, y) {
+    buildMenu();
+    menu.classList.remove('hidden');
+    const mw = menu.offsetWidth, mh = menu.offsetHeight;
+    menu.style.left = Math.max(6, Math.min(window.innerWidth - mw - 6, x)) + 'px';
+    menu.style.top = Math.max(6, Math.min(window.innerHeight - mh - 6, y)) + 'px';
+  }
+  function closeMenu() { menu.classList.add('hidden'); }
+  document.addEventListener('pointerdown', e => { if (!menu.contains(e.target)) closeMenu(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+  treeEl.addEventListener('contextmenu', e => { e.preventDefault(); openMenu(e.clientX, e.clientY); });
+
+  // ---------- Drag / click / long-press on tree ----------
+  let down = false, dragged = false, sx = 0, sy = 0, ox = 0, oy = 0, lpTimer = null;
+  treeEl.addEventListener('pointerdown', e => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    down = true; dragged = false;
+    sx = e.clientX; sy = e.clientY;
+    ox = state.x; oy = state.y;
+    try { treeEl.setPointerCapture(e.pointerId); } catch (_) {}
+    if (e.pointerType !== 'mouse') {
+      lpTimer = setTimeout(() => { down = false; openMenu(sx, sy); }, 600);
+    }
+  });
+  treeEl.addEventListener('pointermove', e => {
+    if (!down) return;
+    const dx = e.clientX - sx, dy = e.clientY - sy;
+    if (!dragged && Math.hypot(dx, dy) > 4) {
+      dragged = true;
+      clearTimeout(lpTimer);
+      pinned = true;
+      treeEl.classList.add('dragging');
+    }
+    if (dragged) position(ox + dx, oy + dy);
+  });
+  function endPointer() {
+    clearTimeout(lpTimer);
+    if (!down) return;
+    down = false;
+    treeEl.classList.remove('dragging');
+    if (!dragged) toggleLights();
+  }
+  treeEl.addEventListener('pointerup', endPointer);
+  treeEl.addEventListener('pointercancel', () => { clearTimeout(lpTimer); down = false; treeEl.classList.remove('dragging'); });
+  treeEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleLights(); }
+    if (e.key === 'ContextMenu') { e.preventDefault(); const r = treeEl.getBoundingClientRect(); openMenu(r.left + 20, r.top + 20); }
+    if (e.key.startsWith('Arrow')) {
+      e.preventDefault(); pinned = true;
+      const d = e.key === 'ArrowLeft' ? -8 : e.key === 'ArrowRight' ? 8 : 0;
+      const v = e.key === 'ArrowUp' ? -8 : e.key === 'ArrowDown' ? 8 : 0;
+      position(state.x + d, state.y + v);
+    }
+  });
+
+  // ---------- Dock buttons ----------
+  document.getElementById('btnLight').addEventListener('click', toggleLights);
+  document.getElementById('btnSnow').addEventListener('click', () => { pine.snow = !pine.snow; syncDock(); });
+  document.getElementById('btnGlow').addEventListener('click', () => { pine.glow = !pine.glow; syncDock(); });
+  document.getElementById('btnSize').addEventListener('click', () => { sizeIdx = (sizeIdx + 1) % SIZES.length; applySize(); });
+  document.getElementById('btnReset').addEventListener('click', () => {
+    pinned = false; centerTree(); toast('已复位');
+  });
+  document.getElementById('restore').addEventListener('click', restoreTree);
+  document.getElementById('btnSave').addEventListener('click', () => {
+    const off = document.createElement('canvas');
+    off.width = 480; off.height = 728;
+    const oc = off.getContext('2d');
+    oc.scale(2, 2);
+    pine.render(oc);
+    const a = document.createElement('a');
+    a.download = pine.on ? 'Merry.png' : 'Off.png';
+    a.href = off.toDataURL('image/png');
+    a.click();
+    toast('已导出 ' + a.download);
+  });
+
+  // ---------- Starry night background ----------
+  const sky = document.getElementById('sky'), sctx = sky.getContext('2d');
+  let stars = [];
+  function initSky() {
+    const d = Math.min(window.devicePixelRatio || 1, 2);
+    sky.width = Math.round(window.innerWidth * d);
+    sky.height = Math.round(window.innerHeight * d);
+    sctx.setTransform(d, 0, 0, d, 0, 0);
+    const r = netRandom(2025);
+    stars = Array.from({ length: 90 }, () => ({
+      x: r() * window.innerWidth, y: r() * window.innerHeight,
+      rad: .4 + r() * 1.2, ph: r() * Math.PI * 2, sp: .4 + r() * 1.2
+    }));
+  }
+  function drawSky(t) {
+    sctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    for (const s of stars) {
+      const a = .22 + .45 * (.5 + .5 * Math.sin(t * s.sp + s.ph));
+      sctx.fillStyle = `rgba(220,238,255,${a.toFixed(3)})`;
+      sctx.beginPath(); sctx.arc(s.x, s.y, s.rad, 0, Math.PI * 2); sctx.fill();
+    }
+  }
+  window.addEventListener('resize', () => {
+    initSky();
+    if (!pinned) centerTree();
+    else position(state.x, state.y);
+  });
+
+  // ---------- Animation loop (frame-rate independent, 40ms = 1 original tick) ----------
+  let last = 0;
+  function frame(now) {
+    if (!last) last = now;
+    const dt = Math.min(now - last, 100);
+    last = now;
+    if (!closed) {
+      pine.tick(dt / 40);
+      pine.render(ctx);
+    }
+    drawSky(now / 1000);
+    requestAnimationFrame(frame);
+  }
+  applySize();
+  centerTree();
+  initSky();
+  syncDock();
+  buildMenu();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
